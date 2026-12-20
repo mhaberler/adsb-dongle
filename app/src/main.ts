@@ -361,7 +361,11 @@ async function connectMqtt(broker: Broker, silent: boolean): Promise<void> {
   try {
     await disconnectSource();
     resetState();
-    await mqttFeed.connect(broker.url, RAW_FRAME_TOPIC, handleLine, () => {
+    // Frames reach the decoder only while the feed is the active source.
+    const onLine = (line: string) => {
+      if (source === "mqtt") handleLine(line);
+    };
+    await mqttFeed.connect(broker.url, RAW_FRAME_TOPIC, onLine, () => {
       toast(`broker lost: ${broker.name}`);
       onDisconnect();
       void rescan();
