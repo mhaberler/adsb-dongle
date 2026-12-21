@@ -243,9 +243,28 @@ body {
   font-size: 12px;
 }
 
-.ac-list-head {
+.ac-list-bar {
+  display: flex;
+  align-items: center;
+}
+
+/* Only while the list is open: not on the collapsed pill. */
+.ac-list-clear {
+  display: none;
+  flex: none;
+  margin: 4px 8px;
+  padding: 4px 10px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ac-list.open .ac-list-clear {
   display: block;
-  width: 100%;
+}
+
+.ac-list-head {
+  flex: 1;
+  min-width: 0;
   padding: 6px 10px;
   border: none;
   background: none;

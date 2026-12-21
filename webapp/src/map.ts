@@ -212,6 +212,7 @@ export class AircraftMap {
       this.map.getContainer().parentElement ?? document.body,
       (hex) => this.setFollow(this.follow === hex ? null : hex),
       () => this.applyBand(),
+      () => this.clearAircraft(),
     );
     this.list.refresh = () => this.renderList();
     window.setInterval(() => {
@@ -574,6 +575,18 @@ export class AircraftMap {
     this.trailLayer.removeLayer(t.trail);
     t.lead.remove();
     this.tracks.delete(hex);
+  }
+
+  // Set by the owner: forget its own aircraft state too, or the next frame
+  // brings an aircraft back at its old position.
+  onClear?: () => void;
+
+  // "Clear history" in the list: drops all aircraft and trails. Those still
+  // being received come back with their next message.
+  private clearAircraft(): void {
+    for (const hex of this.aircraft.keys()) this.remove(hex);
+    this.onClear?.();
+    this.renderList();
   }
 
   private renderList(): void {

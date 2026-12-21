@@ -148,6 +148,7 @@ type StreamMode = "unknown" | "ndjson" | "raw";
 let mode: StreamMode = "unknown";
 let rawCommandSent = false;
 const rawStore = new AircraftStore();
+map.onClear = () => rawStore.clear();
 let sweepTimer: number | undefined;
 let statsTimer: number | undefined;
 

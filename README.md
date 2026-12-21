@@ -246,6 +246,9 @@ quality (green/orange/red dot, raw values in the tooltip). Emergencies
   once it leaves the inner half of the view; the aircraft stays labelled
   even with labels off. Click the row again or drag the map to stop. On
   a phone the sheet closes so the map is visible.
+- **Clear history** (right of the headline, while the list is open)
+  removes all aircraft and trails from list and map. Aircraft still being
+  received reappear within seconds, with a new trail.
 
 Sort order, FL filter and whether the list is open are remembered across
 reloads.

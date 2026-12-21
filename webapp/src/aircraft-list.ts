@@ -106,13 +106,21 @@ export class AircraftList {
   private onSelect: (hex: string) => void;
   private onBandChange: () => void;
 
-  constructor(parent: HTMLElement, onSelect: (hex: string) => void, onBandChange: () => void) {
+  constructor(
+    parent: HTMLElement,
+    onSelect: (hex: string) => void,
+    onBandChange: () => void,
+    onClear: () => void,
+  ) {
     this.onSelect = onSelect;
     this.onBandChange = onBandChange;
     this.root = document.createElement("div");
     this.root.className = "ac-list";
     this.root.innerHTML = `
-      <button type="button" class="ac-list-head" aria-expanded="false"></button>
+      <div class="ac-list-bar">
+        <button type="button" class="ac-list-head" aria-expanded="false"></button>
+        <button type="button" class="ac-list-clear" title="Remove all aircraft and trails">Clear history</button>
+      </div>
       <div class="ac-list-panel">
         <div class="ac-list-filters">
           <input type="search" class="ac-list-search" placeholder="Search callsign / reg / ICAO" />
@@ -136,6 +144,7 @@ export class AircraftList {
 
     this.head.addEventListener("click", () => this.setOpen(!this.settings.open));
     this.setOpen(this.settings.open);
+    this.root.querySelector(".ac-list-clear")!.addEventListener("click", onClear);
 
     this.root.querySelector<HTMLInputElement>(".ac-list-search")!.addEventListener("input", (e) => {
       this.query = (e.target as HTMLInputElement).value;

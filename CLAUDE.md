@@ -373,7 +373,10 @@ direct-wired module, not the dongle).
   negated so the default ascending order = strongest first). Pure, tested
   helpers: `sortRows` (missing values last in both directions), `matchesQuery`, `inBand` (flight levels; no altitude =
   outside an active band). Settings (open, sort, FL band) in
-  `localStorage` `adsb.list`. Tested in `aircraft-list.test.ts`.
+  `localStorage` `adsb.list`. "Clear history" button in the headline (only while open) →
+  `AircraftMap.clearAircraft()`: removes every aircraft, then calls
+  `onClear`, which both `main.ts` set to `AircraftStore.clear()` (else the
+  next frame would revive an aircraft at its old position). Tested in `aircraft-list.test.ts`.
 - **`aircraft-db.ts`** (`AircraftDb`): Mictronics database via
   tar1090-db, downloaded only on the user's click from
   `raw.githubusercontent.com` (CORS `*`; the `github.com/.../raw/...`

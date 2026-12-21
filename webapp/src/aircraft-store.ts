@@ -178,6 +178,11 @@ export class AircraftStore {
     return events;
   }
 
+  // Forgets all aircraft; the frame counters keep running.
+  clear(): void {
+    this.table.clear();
+  }
+
   getStats(): StatsMessage {
     return {
       frames_seen: this.framesSeen,

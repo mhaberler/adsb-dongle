@@ -90,6 +90,23 @@ describe("computeNic", () => {
   });
 });
 
+describe("clear", () => {
+  test("forgets aircraft and CPR frames, keeps the frame counters", () => {
+    const store = new AircraftStore();
+    store.processFrame(hexToBytes("8D40621D58C382D690C8AC2863A7"));
+    const [before] = store.processFrame(hexToBytes("8D40621D58C386435CC412692AD6"));
+    expect(before.kind === "update" && before.data.lat).toBeDefined();
+
+    store.clear();
+    expect(store.getStats()).toMatchObject({ aircraft_count: 0, frames_seen: 2, decoded: 2 });
+
+    // One half of the pair alone must not bring the old position back.
+    const [after] = store.processFrame(hexToBytes("8D40621D58C386435CC412692AD6"));
+    expect(after).toMatchObject({ kind: "update", data: { hex: "40621d", messages: 1 } });
+    expect(after.kind === "update" && after.data.lat).toBeUndefined();
+  });
+});
+
 describe("rssi", () => {
   const frame = () => hexToBytes("8D4840D6202CC371C32CE0576098");
   const rssiOf = (store: AircraftStore, signal?: number) => {
