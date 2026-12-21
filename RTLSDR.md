@@ -37,8 +37,8 @@ iOS has no USB access, so no RTL-SDR there. The Java files are in
 | Stick | Tuner | Result |
 |---|---|---|
 | Generic RTL2838 ("stick 1") | R820T/R820T2 | works |
-| Nooelec NESDR SMArt XTR | E4000 | works (Android app only, not in the webapp) |
-| RTL2838, model not noted ("stick 3") | R820T/R820T2 | works |
+| Nooelec NESDR SMArt XTR ("stick 2") | E4000 | works (Android app only, not in the webapp) |
+| Nooelec NESDR SMArt ("stick 3") | R820T/R820T2 | works |
 
 All three report themselves as "Realtek RTL2838UHIDIR", so they can only be
 told apart by tuner. FC0012, FC0013 and FC2580 tuners are not supported.
@@ -136,7 +136,7 @@ Same phone and method, about 10 s per gain, outside, 12:46-12:52.
 Sticks must not be compared with each other: place, time and traffic differ.
 No samples were lost.
 
-### Nooelec NESDR SMArt XTR (E4000)
+### Stick 2: Nooelec NESDR SMArt XTR (E4000)
 
 | Gain | msg/s | CPU load | Decode attempts/s | Noise |
 |---|---|---|---|---|
@@ -146,7 +146,7 @@ No samples were lost.
 | 34.0 dB | 11.8 ± 1.1 | 14 % | 60,000 | −4.8 dB |
 | 42.0 dB | 13.4 ± 1.2 | 15 % | 86,400 | −1.2 dB |
 
-### Stick 3 (R820T/R820T2)
+### Stick 3: Nooelec NESDR SMArt (R820T/R820T2)
 
 | Gain | msg/s | CPU load | Decode attempts/s | Noise |
 |---|---|---|---|---|
