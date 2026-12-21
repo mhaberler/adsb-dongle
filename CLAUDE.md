@@ -593,7 +593,7 @@ CI: `.github/workflows/app-release.yml`, triggered by pushing a `v*` tag
 (`git tag v0.1.0 && git push origin v0.1.0`) or `workflow_dispatch`
 (artifacts only, no release/TestFlight):
 - `android`: debug APK (`./gradlew assembleDebug`), debug-signed only.
-- `ios` (macos-latest, newest Xcode): unsigned `xcodebuild archive`, then
+- `ios` (`xcode-27` runner, newest Xcode): unsigned `xcodebuild archive`, then
   signed at `-exportArchive` with automatic cloud-managed signing via an
   App Store Connect API key (`ci/ExportOptions-export.plist`, team
   HLX9TTSLFS; secrets `ASC_KEY_P8` base64, `ASC_KEY_ID`,
