@@ -586,6 +586,15 @@ body {
   margin: 0;
 }
 
+.sdr-gain .sdr-search {
+  margin-bottom: 4px;
+}
+
+.sdr-gain .sdr-search span {
+  color: #666;
+  font-size: 11px;
+}
+
 .sdr-gain .sdr-rate,
 .sdr-gain .sdr-load {
   white-space: pre-wrap;

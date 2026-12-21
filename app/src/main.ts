@@ -97,7 +97,11 @@ if (HAS_USB) {
   const input = box.querySelector("input")!;
   input.checked = mqttEnabled;
   input.addEventListener("change", () => void setMqttEnabled(input.checked));
-  gainPanel = new GainPanel(box, (setting) => void RtlSdr.setGain(setting), toast);
+  gainPanel = new GainPanel(box, {
+    onChange: (setting) => void RtlSdr.setGain(setting),
+    toast,
+    keepScreenOn: (on) => void RtlSdr.keepScreenOn({ on }),
+  });
 }
 
 async function setMqttEnabled(on: boolean): Promise<void> {

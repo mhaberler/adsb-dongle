@@ -344,7 +344,10 @@ move the slider (remembered); while a stick is running the app shows
 - **CPU and lost samples**, with a warning if the phone can't keep up.
 
 The automatic is not always best: one of our sticks received about 20 % more
-at 43.4 dB than at the maximum the automatic chose. If in doubt, compare.
+at 43.4 dB than at the maximum the automatic chose. **Find best gain** checks
+this for you: it tries several gains for about a minute, keeps the one with
+the most messages and switches the automatic off. Keep the app open meanwhile,
+and repeat it with another stick, antenna or place.
 
 The app also supports sticks with an **E4000 tuner** (Nooelec NESDR SMArt
 XTR), which the webapp doesn't. 1090 MHz is beyond that chip's official

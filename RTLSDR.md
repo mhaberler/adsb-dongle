@@ -83,6 +83,26 @@ after a change, since they may still be from the old gain.
 sticks; each tuner uses its closest step), as is the mode
 (`adsb.sdrAutoGain`).
 
+**Find best gain** (`gain-search.ts`): a one-minute test with live traffic,
+because the automatic does not notice when less gain would bring more
+messages (stick 3 below).
+
+- Tries the tuner's steps closest to its maximum and 5, 10, 15 and 20 dB
+  below: 49.6, 44.5, 40.2, 33.8, 29.7 dB for the R820T, 42, 34, 29, 21.5 dB
+  for the E4000.
+- Every gain gets two turns of 3.5 s, back in reverse order; then the two best
+  alternate for four more turns each. The first 0.5 s of a turn doesn't count.
+- Most messages per second wins, but a lower gain within 5 % of the best is
+  preferred: headroom for close aircraft.
+- The winner becomes the manual setting, the automatic is off afterwards.
+  Stop, a lost stick, a paused app or too little traffic (fewer than 50
+  messages for the winner) leave the previous setting in place.
+- Limits: it counts messages and doesn't look at whose they are. The result
+  holds for this stick, antenna and place, so repeat it after changing any of
+  them. The remembered value is shared by all sticks.
+- In simulation it keeps 95-96 % of the best possible rate at 5 msg/s and
+  98-99 % at 27 msg/s.
+
 **What the app shows** (`gain-panel.ts`, `gain-stats.ts`):
 
 - *Noise*: the quietest 3 % of the windows, in dB relative to the automatic's
@@ -161,7 +181,22 @@ alternating for about a minute (29 one-second readings each): **27.4 ± 0.7
 msg/s at 43.4 dB, 22.7 ± 0.9 at 49.6 dB**, a difference of 4 standard
 deviations.
 
+### "Find best gain", stick 3
+
+Three runs in a row, 12:59-13:04, 64 s each, about 25 msg/s. In msg/s;
+the two finalists were counted for 18 s, the others for 6 s.
+
+| Run | 49.6 dB | 44.5 dB | 40.2 dB | 33.8 dB | 29.7 dB | Finalists | Chosen |
+|---|---|---|---|---|---|---|---|
+| 1 | 23 | 25 | 21 | 16 | 17 | 44.5, 40.2 | 44.5 dB |
+| 2 | 21 | 26 | 23 | 19 | 14 | not logged | 44.5 dB |
+| 3 | 23 | 23 | 23 | 21 | 18 | 44.5, 49.6 | 44.5 dB |
+
 ## Findings
+
+- **"Find best gain" chose 44.5 dB three times out of three** with stick 3,
+  which agrees with the direct comparison (43.4 dB better than 49.6). In run 3
+  the top three were practically equal.
 
 - **Maximum gain can cost messages without any sign of overload** (stick 3:
   about 17 % fewer than at 43.4 dB). No loud signals, no lost samples, CPU at
@@ -191,14 +226,11 @@ deviations.
 - The warning limits (85 % CPU load, 3 % lost samples, noise ±2 dB) are
   therefore still guesses.
 - Slower phones, R828D and R828S tuners (RTL-SDR Blog V4, V4L) in the app.
-- Whether an upper limit for the automatic, or a "find best gain" test, would
-  help with sticks like stick 3.
+- "Find best gain" with sticks 1 and 2, and with little traffic.
 
 ## Ideas
 
-- **"Find best gain" button**: alternate between gains on the phone for about
-  a minute and keep the best. Fits better than a fixed limit for the
-  automatic, since the best gain seems to depend on the stick.
+- Remember the manual gain per stick or tuner instead of one for all.
 - E4000 support and gain control in the webapp.
 
 ## Testing on a phone

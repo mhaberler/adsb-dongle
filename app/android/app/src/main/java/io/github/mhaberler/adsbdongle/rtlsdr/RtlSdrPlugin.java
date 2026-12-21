@@ -10,6 +10,7 @@ import android.hardware.usb.UsbDeviceConnection;
 import android.hardware.usb.UsbManager;
 import android.os.Build;
 import android.util.Log;
+import android.view.WindowManager;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -25,7 +26,7 @@ import java.util.Locale;
  * RTL-SDR is driven and demodulated here and only Raw frames reach JS.
  *
  * Methods: list() → {devices: [{deviceId, name}]}; start({auto, gain}) → {label, gains} once streaming (asks for USB
- * permission if needed); setGain({auto, gain}) at any time; stop(). gain is in tenths of a dB and ignored with auto
+ * permission if needed); setGain({auto, gain}) at any time; keepScreenOn({on}); stop(). gain is in tenths of a dB and ignored with auto
  * (AutoGain). Events: "frames" {lines: string[]} per USB buffer with frames, "stats" once a second {gain, load, lost,
  * noise?, loud} (see SdrHealth.Report, AutoGain.Noise), "stopped" {reason} when the stick goes away on its own,
  * "attached" / "detached" for RTL-SDR sticks.
@@ -116,6 +117,16 @@ public class RtlSdrPlugin extends Plugin {
     public void setGain(PluginCall call) {
         applySetting(call, false);
         call.resolve();
+    }
+
+    @PluginMethod
+    public void keepScreenOn(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        getActivity().runOnUiThread(() -> {
+            if (on) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            call.resolve();
+        });
     }
 
     private void applySetting(PluginCall call, boolean starting) {

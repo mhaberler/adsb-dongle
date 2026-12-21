@@ -20,6 +20,7 @@ export interface RtlSdrPlugin {
   list(): Promise<{ devices: { deviceId: number; name: string | null }[] }>;
   start(setting: GainSetting): Promise<{ label: string; gains: number[] }>;
   setGain(setting: GainSetting): Promise<void>;
+  keepScreenOn(opts: { on: boolean }): Promise<void>;
   stop(): Promise<void>;
   addListener(event: "frames", fn: (ev: { lines: string[] }) => void): Promise<PluginListenerHandle>;
   addListener(event: "stats", fn: (ev: SdrStats) => void): Promise<PluginListenerHandle>;

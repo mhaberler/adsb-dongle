@@ -1,12 +1,15 @@
 // RTL-SDR gain in the "Advanced" section (Android only): automatic or by
-// slider, remembered, with live feedback on what a setting does.
+// slider, remembered, with live feedback on what a setting does and a test
+// that finds the best gain.
 import { GAINS_TENTH_DB, type GainSetting } from "./rtlsdr-native";
 import { GainStats, HealthWatch, NOISE_OK_DB, SPARK_POINTS, type Rate, type SdrStats, type Verdict } from "./gain-stats";
+import { GainSearch, type SearchResult } from "./gain-search";
 
 const AUTO_KEY = "adsb.sdrAutoGain";
 const GAIN_KEY = "adsb.sdrGain";
 
 const BAR_DB = 12; // noise bar: this much either side of the target
+const SEARCH_TICK_MS = 100;
 const SPARK_W = 200;
 const SPARK_H = 28;
 
@@ -20,6 +23,20 @@ const VERDICT: Record<Verdict, string> = {
 const db = (tenth: number) => `${(tenth / 10).toFixed(1)} dB`;
 const perSecond = (r: Rate) => (r.seconds ? (r.frames / r.seconds).toFixed(r.frames < 10 * r.seconds ? 1 : 0) : "–");
 
+function searchText(r: SearchResult): string {
+  if (r.kind === "inconclusive") return "Too little traffic to tell.";
+  if (r.kind === "interrupted") return "Test interrupted, keep the app open.";
+  const others = r.others.map((o) => `${db(o.gain)}: ${Math.round(o.rate)}`).join(", ");
+  return `Best: ${db(r.best.gain)}, ${Math.round(r.best.rate)} msg/s (${others})`;
+}
+
+interface PanelActions {
+  /** Hand a setting to the stick. */
+  onChange: (s: GainSetting) => void;
+  toast: (msg: string) => void;
+  keepScreenOn: (on: boolean) => void;
+}
+
 export class GainPanel {
   private gains = GAINS_TENTH_DB; // the tuner's steps
   private auto = true;
@@ -28,16 +45,18 @@ export class GainPanel {
   private stats: GainStats | undefined; // while an SDR link is up
   private watch = new HealthWatch();
   private warned = false;
+  // While set, the test decides on the gain; auto and gain above stay what
+  // the user had, to go back to.
+  private search: GainSearch | undefined;
+  private searchTimer: number | undefined;
 
   private readonly root = document.createElement("div");
   private readonly autoBox: HTMLInputElement;
   private readonly slider: HTMLInputElement;
-  private readonly onChange: (s: GainSetting) => void;
-  private readonly toast: (msg: string) => void;
+  private readonly actions: PanelActions;
 
-  constructor(box: HTMLElement, onChange: (s: GainSetting) => void, toast: (msg: string) => void) {
-    this.onChange = onChange;
-    this.toast = toast;
+  constructor(box: HTMLElement, actions: PanelActions) {
+    this.actions = actions;
     this.load();
 
     this.root.className = "sdr-gain";
@@ -46,6 +65,7 @@ export class GainPanel {
       `<div>Gain: <span class="sdr-value"></span></div>` +
       `<input type="range" min="0" step="1" aria-label="RTL-SDR gain" />` +
       `<div class="sdr-live" hidden>` +
+      `<div class="sdr-search"><button type="button"></button> <span></span></div>` +
       `<div class="sdr-noise">Noise <span class="sdr-bar"><i class="ok"></i><i class="mark"></i></span> <span class="sdr-noise-text"></span></div>` +
       `<div class="sdr-rate"></div><div class="sdr-before"></div>` +
       `<svg class="sdr-spark" viewBox="0 0 ${SPARK_W} ${SPARK_H}" role="img" aria-label="Messages per second, last 2 minutes"></svg>` +
@@ -59,17 +79,30 @@ export class GainPanel {
     ok.style.width = `${(100 * NOISE_OK_DB) / BAR_DB}%`;
 
     this.autoBox.addEventListener("change", () => {
+      this.endSearch();
       this.auto = this.autoBox.checked;
       // First time by hand: carry on from where the automatic got to.
       if (!this.auto) this.gain ??= this.liveGain ?? this.max;
       this.changed();
     });
     this.slider.addEventListener("input", () => {
-      this.gain = this.gains[Number(this.slider.value)];
+      const gain = this.gains[Number(this.slider.value)];
+      this.endSearch();
+      this.auto = false; // only matters when it interrupts a test
+      this.gain = gain;
       this.changed();
+    });
+    this.el(".sdr-search button").addEventListener("click", () => {
+      if (!this.search) {
+        this.startSearch();
+        return;
+      }
+      this.endSearch();
+      this.apply();
     });
     box.closest("details")?.addEventListener("toggle", () => this.renderLive());
     this.renderSetting();
+    this.renderSearch();
   }
 
   setting(): GainSetting {
@@ -93,6 +126,7 @@ export class GainPanel {
 
   /** An SDR link came up, or went away. */
   setLink(up: boolean): void {
+    this.endSearch();
     this.stats = up ? new GainStats(performance.now()) : undefined;
     if (up && !this.auto) this.stats!.setGain(performance.now(), this.manual);
     this.liveGain = undefined;
@@ -105,6 +139,7 @@ export class GainPanel {
 
   onFrames(lines: string[]): void {
     this.stats?.addFrames(performance.now(), lines);
+    this.search?.addFrames(performance.now(), lines.length);
   }
 
   /** Once a second while the link is up. */
@@ -112,13 +147,14 @@ export class GainPanel {
     if (!this.stats) return;
     this.liveGain = s.gain;
     // By hand the slider knows first; a report may still carry the old gain.
-    if (this.auto) this.stats.setGain(performance.now(), s.gain);
+    if (this.auto && !this.search) this.stats.setGain(performance.now(), s.gain);
     this.renderSetting();
 
-    const warning = this.watch.update(s, this.auto);
+    // The test tries high gains on purpose.
+    const warning = this.watch.update(s, this.auto || !!this.search);
     const text =
       warning === "cpu"
-        ? `⚠ CPU overloaded, losing samples${this.auto ? "" : " - lower the gain"}`
+        ? `⚠ CPU overloaded, losing samples${this.auto || this.search ? "" : " - lower the gain"}`
         : warning === "gain"
           ? "⚠ Gain too high - lower it"
           : "";
@@ -127,7 +163,7 @@ export class GainPanel {
     el.dataset.level = warning ?? "";
     if (text && !this.warned) {
       this.warned = true;
-      this.toast(`RTL-SDR: ${text.slice(2)}`);
+      this.actions.toast(`RTL-SDR: ${text.slice(2)}`);
     }
     this.renderLive(s);
   }
@@ -139,11 +175,66 @@ export class GainPanel {
     } catch {
       // not remembered across restarts
     }
-    const s = this.setting();
+    this.apply();
+  }
+
+  // Put a setting into effect without remembering it.
+  private apply(s = this.setting()): void {
     if (s.gain !== undefined) this.stats?.setGain(performance.now(), s.gain);
     this.renderSetting();
     this.renderLive();
-    this.onChange(s);
+    this.actions.onChange(s);
+  }
+
+  private startSearch(): void {
+    this.endSearch();
+    const search = (this.search = new GainSearch(this.gains, performance.now()));
+    this.actions.keepScreenOn(true);
+    this.apply({ auto: false, gain: search.gain });
+    this.searchTimer = window.setInterval(() => {
+      const gain = search.gain;
+      const result = search.tick(performance.now());
+      if (result) {
+        this.finishSearch(result);
+      } else {
+        if (search.gain !== gain) this.apply({ auto: false, gain: search.gain });
+        this.renderSearch();
+      }
+    }, SEARCH_TICK_MS);
+    this.renderSearch();
+  }
+
+  private finishSearch(result: SearchResult): void {
+    this.endSearch();
+    if (result.kind === "best") {
+      this.auto = false;
+      this.gain = result.best.gain;
+      this.changed();
+      this.actions.toast(`RTL-SDR: best gain ${db(result.best.gain)}`);
+    } else {
+      this.apply();
+      this.actions.toast(`RTL-SDR: ${searchText(result)}`);
+    }
+    this.renderSearch(searchText(result));
+  }
+
+  // Stops a running test and clears an old result; the caller sets the gain.
+  private endSearch(): void {
+    if (this.search) this.actions.keepScreenOn(false);
+    window.clearInterval(this.searchTimer);
+    this.search = undefined;
+    this.renderSearch();
+  }
+
+  private renderSearch(result = ""): void {
+    const s = this.search;
+    this.el(".sdr-search button").textContent = s ? "Stop" : "Find best gain";
+    let text = result;
+    if (s) {
+      const left = s.secondsLeft(performance.now());
+      text = `testing ${db(s.gain)}, ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} left`;
+    }
+    this.el(".sdr-search span").textContent = text;
   }
 
   private load(): void {
@@ -161,12 +252,13 @@ export class GainPanel {
   }
 
   private renderSetting(): void {
-    const gain = this.auto ? this.liveGain : this.manual;
-    this.autoBox.checked = this.auto;
-    this.slider.disabled = this.auto;
+    const auto = this.auto && !this.search;
+    const gain = this.search ? this.search.gain : auto ? this.liveGain : this.manual;
+    this.autoBox.checked = auto;
+    this.slider.disabled = auto;
     this.slider.max = String(this.gains.length - 1);
     if (gain !== undefined) this.slider.value = String(this.gains.indexOf(gain));
-    this.el(".sdr-value").textContent = gain === undefined ? "auto" : db(gain) + (this.auto ? " (auto)" : "");
+    this.el(".sdr-value").textContent = gain === undefined ? "auto" : db(gain) + (auto ? " (auto)" : "");
   }
 
   private renderLive(s?: SdrStats): void {

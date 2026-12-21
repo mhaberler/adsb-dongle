@@ -570,8 +570,11 @@ Always use `bun`/`bunx`, never `npm`/`npx`, for anything in this repo.
   (`GainPanel`): auto checkbox + slider in "Advanced", `localStorage`
   `adsb.sdrAutoGain` / `adsb.sdrGain` (tenths of dB), noise bar, msg/s
   before/after the last gain change, 2 min sparkline, warnings.
-  Each tuner has its own gain table: `start()` resolves `{label, gains}` and
-  the slider takes its steps from there. `gain-stats.ts` holds the pure logic (`cd app && bun test`); its warning
+  "Find best gain" button: `gain-search.ts`
+  (pure, `GainSearch`), run by `GainPanel`, screen kept on via the plugin's
+  `keepScreenOn({on})`. Each tuner has its own gain table: `start()`
+  resolves `{label, gains}` and the slider takes its steps from there.
+  `gain-stats.ts` holds the pure logic (`cd app && bun test`); its warning
   limits are untuned guesses. The R82xx gain table exists twice:
   `RtlSdrDriver.GAINS_TENTH_DB` and `rtlsdr-native.ts`. Measurements:
   `RTLSDR.md`. Logcat tag `RtlSdr`
