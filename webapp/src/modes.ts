@@ -7,7 +7,7 @@
 // firmware config: fix_errors=0, aggressive=0, check_crc=1).
 //
 // Carries the same local patches as the firmware (see comment at top
-// of lib/libmodes/include/mode-s.h): DF18 aliasing, ME19 geo-baro delta,
+// of lib/libmodes/include/mode-s.h): DF18 (112 bits, plain CRC), ME19 geo-baro delta,
 // ME31 operational status fields, ME28 emergency/squawk, NIC-B — plus the
 // decode fixes from the same comment: Gillham (Q=0) altitude, ME19
 // velocity/vertical-rate/geo-delta scaling, hex-coded squawk.
@@ -44,7 +44,7 @@ export function modeSChecksum(msg: Uint8Array, bits: number): number {
 }
 
 function msgLenByType(type: number): number {
-  return type === 16 || type === 17 || type === 19 || type === 20 || type === 21
+  return type === 16 || type === 17 || type === 18 || type === 19 || type === 20 || type === 21
     ? 112
     : 56;
 }

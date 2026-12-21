@@ -1,6 +1,7 @@
 // Vendored from https://github.com/Displacer/libmodes @7ff29c93 (BSD-2,
 // itself a refactor of antirez/dump1090). Patched for sensorpod:
-//  - DF18 (CF 0/1/2/6) aliased into the DF17 ME-decode path
+//  - DF18 (CF 0/1/2/6) aliased into the DF17 ME-decode path; DF18 is 112
+//    bits with a plain CRC (upstream: 56 bits, address-XORed CRC)
 //  - ME19 mesub 1/2: geo_minus_baro (25 ft units) added to mode_s_msg
 //  - ME31 mesub 0 (airborne operational status): ADS-B version, NIC-A,
 //    NACp, GVA, SIL/SIL-type, NIC-baro added to mode_s_msg. Bit offsets
@@ -42,8 +43,10 @@
 // Program state
 typedef struct {
   // Internal state
-  uint32_t icao_cache[sizeof(uint32_t) * MODE_S_ICAO_CACHE_LEN *
-                      2]; // Recently seen ICAO addresses cache
+  // Recently seen ICAO addresses cache: addr / timestamp pair per entry.
+  // Patch: sensorpod, was [sizeof(uint32_t) * LEN * 2] (dump1090's malloc()
+  // byte count used as an element count).
+  uint32_t icao_cache[MODE_S_ICAO_CACHE_LEN * 2];
 
   // Configuration
   int fix_errors; // Single bit error correction if true

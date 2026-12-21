@@ -216,6 +216,9 @@ static void adsb_process_frame(const char *hex, size_t hexlen) {
   }
   if (mm.msgtype != 17 && mm.msgtype != 18)
     return; // module is expected to only emit these, but be defensive
+  // DF18 CF 3/4/5/7: no DF17-style ME payload, libmodes leaves mm unfilled.
+  if (mm.msgtype == 18 && mm.ca != 0 && mm.ca != 1 && mm.ca != 2 && mm.ca != 6)
+    return;
 
   uint32_t icao =
       ((uint32_t)mm.aa1 << 16) | ((uint32_t)mm.aa2 << 8) | (uint32_t)mm.aa3;

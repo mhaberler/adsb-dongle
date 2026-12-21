@@ -60,7 +60,7 @@ aircraft table + publish), all in `src/adsb.cpp`.
   module, so no demodulator/magnitude-vector code runs and `mode_s_init()` is
   skipped. Local patches (documented in a comment at the top of
   `lib/libmodes/include/mode-s.h`): DF18 aliased into the DF17 ME-decode
-  path, geometric-altitude delta (ME19), Operational Status fields (ME31
+  path (112 bits, plain CRC; upstream dropped it as a 56-bit frame), geometric-altitude delta (ME19), Operational Status fields (ME31
   subtype 0), emergency/squawk (ME28 subtype 1), and NIC-B (ME bit 8 of
   airborne positions). Plus decode fixes: Q=0 altitudes (100 ft Gillham
   code from older GA encoders — upstream returned 0, shown as FL000)
@@ -333,6 +333,9 @@ direct-wired module, not the dongle).
   159 kt / 182.88° / −832 ft/min / +550 ft) and round-trip every Q=0
   altitude (−1200…126700 ft) through an independent Gillham encoder
   written in the test.
+- **`libmodes.test.ts`**: compiles the firmware's `lib/libmodes` with the
+  host's `cc` (harness `fixtures/libmodes-host.c`) and checks DF17/DF18
+  frames and the ICAO cache size; skipped without a C compiler.
 - **`map.ts`** (`AircraftMap`): one `Track` per ICAO address with a
   position — marker (rotation, fill colour and label are patched into its
   DOM element per update; the `L.divIcon` is only swapped when the shape

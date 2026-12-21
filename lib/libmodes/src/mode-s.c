@@ -94,9 +94,10 @@ uint32_t mode_s_checksum(unsigned char *msg, int bits) {
 }
 
 // Given the Downlink Format (DF) of the message, return the message length in
-// bits.
+// bits. Patch: sensorpod, upstream omits DF18 (112 bits like DF17).
 int mode_s_msg_len_by_type(int type) {
-  if (type == 16 || type == 17 || type == 19 || type == 20 || type == 21)
+  if (type == 16 || type == 17 || type == 18 || type == 19 || type == 20 ||
+      type == 21)
     return MODE_S_LONG_MSG_BITS;
   else
     return MODE_S_SHORT_MSG_BITS;
@@ -468,8 +469,9 @@ void mode_s_decode(mode_s_t *self, struct mode_s_msg *mm, unsigned char *msg) {
   }
 
   // DF 11 & 17: try to populate our ICAO addresses whitelist. DFs with an AP
-  // field (xored addr and crc), try to decode it.
-  if (mm->msgtype != 11 && mm->msgtype != 17) {
+  // field (xored addr and crc), try to decode it. DF18 has a plain CRC like
+  // DF17. (patch: sensorpod)
+  if (mm->msgtype != 11 && mm->msgtype != 17 && mm->msgtype != 18) {
     // Check if we can check the checksum for the Downlink Formats where
     // the checksum is xored with the aircraft ICAO address. We try to
     // brute force it using a list of recently seen aircraft addresses.
@@ -480,7 +482,7 @@ void mode_s_decode(mode_s_t *self, struct mode_s_msg *mm, unsigned char *msg) {
       mm->crcok = 0;
     }
   } else {
-    // If this is DF 11 or DF 17 and the checksum was ok, we can add this
+    // If this is DF 11, 17 or 18 and the checksum was ok, we can add this
     // address to the list of recently seen addresses.
     if (mm->crcok && mm->errorbit == -1) {
       uint32_t addr = (mm->aa1 << 16) | (mm->aa2 << 8) | mm->aa3;

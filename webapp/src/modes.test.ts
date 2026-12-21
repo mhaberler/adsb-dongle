@@ -237,3 +237,31 @@ describe("squawk (ME28 sub 1)", () => {
     expect(decodeId13Field(id13("7700"))).toBe(0x7700);
   });
 });
+
+describe("DF18", () => {
+  // A DF17 frame with the first byte (DF + CF) replaced and the CRC redone.
+  function asDf18(df17Hex: string, cf: number): Uint8Array {
+    const msg = hexToBytes(df17Hex);
+    msg[0] = (18 << 3) | cf;
+    const crc = modeSChecksum(msg, 112);
+    msg.set([(crc >> 16) & 0xff, (crc >> 8) & 0xff, crc & 0xff], 11);
+    return msg;
+  }
+  const POS = "8D40621D58C382D690C8AC2863A7"; // 1090 MHz Riddle, 38000 ft
+
+  test.each([0, 1, 2, 6])("CF %d decodes like DF17", (cf) => {
+    const mm = decodeModeS(asDf18(POS, cf));
+    expect(mm).toEqual({ ...decodeModeS(hexToBytes(POS))!, msgtype: 18 });
+    expect(mm!.altitude).toBe(38000);
+  });
+
+  test.each([3, 4, 5, 7])("CF %d (no DF17-style payload) is ignored", (cf) => {
+    expect(decodeModeS(asDf18(POS, cf))).toBeNull();
+  });
+
+  test("rejects a bad CRC", () => {
+    const msg = asDf18(POS, 0);
+    msg[8] ^= 0x01; // past the first 56 bits
+    expect(decodeModeS(msg)).toBeNull();
+  });
+});
