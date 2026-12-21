@@ -327,6 +327,24 @@ reconnected silently from then on (tap the status dot to disconnect,
 tap again to choose). Plugging in a USB device switches to it;
 unplugging falls back to the broker.
 
+**RTL-SDR gain** (Android): under **Advanced**, automatic by default. Too
+much gain is worse than it sounds: strong nearby aircraft get distorted and
+the phone wastes CPU on noise until it loses samples. The automatic is
+readsb's: it keeps the receiver's noise floor in a narrow band and backs off
+on strong signals. To set it by hand, switch **RTL-SDR auto gain** off and
+move the slider (remembered); while a stick is running the app shows
+
+- **Noise**: aim for the green zone; reacts within a second or two,
+- **msg/s and aircraft** over the last 10 s, compared with before the last
+  gain change. Give it 10 s; "no clear difference" means the change is within
+  normal scatter,
+- a **2 minute graph** with a dashed line at each gain change - if the rate
+  was already drifting, it's the traffic, not the gain,
+- **CPU and lost samples**, with a warning if the phone can't keep up.
+
+RSSI values shift with the gain, they are not calibrated. Measurements and
+open questions: [RTLSDR.md](RTLSDR.md).
+
 The Android side exists for when WebUSB doesn't work
 with your FTDI adapter (as it didn't on the device this was built for).
 It uses a native plugin,

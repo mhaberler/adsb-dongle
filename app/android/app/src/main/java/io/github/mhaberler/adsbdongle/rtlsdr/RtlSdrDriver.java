@@ -15,7 +15,8 @@ import java.util.concurrent.TimeoutException;
 
 /**
  * RTL-SDR for an SDR link: RTL2832U + R820T/R820T2, R828D (Blog V4) or R828S (Blog V4L), fixed on 1090 MHz at
- * 2.4 Msps with fixed gain, streaming raw offset-binary IQ. Java twin of webapp/src/rtlsdr.ts — keep both in sync.
+ * 2.4 Msps, streaming raw offset-binary IQ. Java twin of webapp/src/rtlsdr.ts — keep both in sync, except for the
+ * gain: adjustable here while streaming (setGain), fixed at maximum in the webapp.
  *
  * Trimmed port of mayhem-mobile's usb/RtlSdr.kt (GPL-3.0), itself from librtlsdr (librtlsdr.c, tuner_r82xx.c,
  * GPL-2.0-or-later). The details that each cost someone a day: vendor request 0 both ways, block in index,
@@ -43,7 +44,25 @@ public final class RtlSdrDriver {
     static final long ADSB_FREQ_HZ = 1_090_000_000L;
     /** readsb's demod_2400 rate (ModeSDemod2400). */
     static final int SAMPLE_RATE_HZ = 2_400_000;
-    static final int GAIN_TENTH_DB = 488;
+    /** The gains gainSteps() can reach, in tenths of a dB (librtlsdr's table). Same list in app/src/rtlsdr-native.ts. */
+    static final int[] GAINS_TENTH_DB = {
+        0, 9, 14, 27, 37, 77, 87, 125, 144, 157, 166, 197, 207, 229, 254, 280, 297, 328, 338, 364, 372, 386, 402, 421,
+        434, 439, 445, 480, 496,
+    };
+
+    /** Index in GAINS_TENTH_DB of the gain closest to tenthDb. */
+    static int gainIndex(int tenthDb) {
+        int best = 0;
+        for (int i = 1; i < GAINS_TENTH_DB.length; i++) {
+            if (Math.abs(GAINS_TENTH_DB[i] - tenthDb) < Math.abs(GAINS_TENTH_DB[best] - tenthDb)) best = i;
+        }
+        return best;
+    }
+
+    /** The gain a number of steps up or down from tenthDb, clamped to the table. */
+    static int gainAfter(int tenthDb, int steps) {
+        return GAINS_TENTH_DB[Math.max(0, Math.min(GAINS_TENTH_DB.length - 1, gainIndex(tenthDb) + steps))];
+    }
 
     private static final int DEMODB = 0, USBB = 1, SYSB = 2, IICB = 6;
     private static final int USB_SYSCTL = 0x2000, USB_EPA_CTL = 0x2148, USB_EPA_MAXPKT = 0x2158;
@@ -86,6 +105,8 @@ public final class RtlSdrDriver {
     private String label = "RTL-SDR";
     private int ctlFails = 0;
     private volatile boolean stop = false;
+    private volatile int gain = 496;
+    private int appliedGain = -1;
 
     public RtlSdrDriver(UsbDevice device, UsbDeviceConnection conn) {
         this.device = device;
@@ -95,6 +116,11 @@ public final class RtlSdrDriver {
     public String label() { return label; }
 
     public void stop() { stop = true; }
+
+    /** Tuner gain in tenths of a dB; from any thread. While streaming, the stream thread applies it. */
+    public void setGain(int tenthDb) { gain = GAINS_TENTH_DB[gainIndex(tenthDb)]; }
+
+    public int gain() { return gain; }
 
     /** Claim the interface and bring the stick up on 1090 MHz. */
     public void open() {
@@ -111,11 +137,12 @@ public final class RtlSdrDriver {
         setSampleRate(SAMPLE_RATE_HZ);
         setI2cRepeater(true);
         r82xxSetFreq(ADSB_FREQ_HZ);
-        applyGain(GAIN_TENTH_DB);
+        appliedGain = gain;
+        applyGain(appliedGain);
         setI2cRepeater(false);
         resetBuffer();
         if (ctlFails > 0) Log.w(TAG, ctlFails + " control transfers refused during bring-up");
-        Log.i(TAG, label + ": streaming 1090 MHz @ " + SAMPLE_RATE_HZ / 1e6 + " Msps");
+        Log.i(TAG, label + ": streaming 1090 MHz @ " + SAMPLE_RATE_HZ / 1e6 + " Msps, gain " + appliedGain / 10.0 + " dB");
     }
 
     /** Stream until stop() or the stick is gone; returns why it ended. Reads kept in flight via UsbRequest. */
@@ -140,6 +167,14 @@ public final class RtlSdrDriver {
         try {
             while (!stop) {
                 if (System.currentTimeMillis() - lastData > STALL_MS) { reason = "RTL-SDR: no samples for 2 s"; break; }
+                int g = gain;
+                if (g != appliedGain) {
+                    setI2cRepeater(true);
+                    applyGain(g);
+                    setI2cRepeater(false);
+                    appliedGain = g;
+                    Log.i(TAG, "gain " + g / 10.0 + " dB");
+                }
                 UsbRequest req;
                 try {
                     req = Build.VERSION.SDK_INT >= 26 ? conn.requestWait(100) : conn.requestWait();

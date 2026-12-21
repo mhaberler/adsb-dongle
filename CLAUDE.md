@@ -544,15 +544,32 @@ Always use `bun`/`bunx`, never `npm`/`npx`, for anything in this repo.
   ADR 0002): local Capacitor plugin `RtlSdr`, in Java (the app module has
   no Kotlin), registered in `MainActivity`. `RtlSdrDriver.java` and
   `ModeSDemod2400.java` are line-for-line twins of `webapp/src/rtlsdr.ts`
-  and `modes-demod-2400.ts` - keep them in sync; `ModeSDemod2400Test` and
+  and `modes-demod-2400.ts` - keep them in sync (except the gain, see
+  below); `ModeSDemod2400Test` and
   `RtlSdrDriverTest` (JUnit, `./gradlew :app:testDebugUnitTest`) check
   the shared fixture and the tuner math. Streams with a `UsbRequest` pool (8 × 64 KB, 12 × 16 KB
   before API 28), stops after 2 s without samples. Plugin: `list()`,
-  `start()` (asks USB permission, resolves `{label}` once streaming),
-  `stop()`; events `frames` `{lines}` (per USB buffer with frames),
-  `stopped` `{reason}`, `attached`/`detached`. `app/src/rtlsdr-native.ts`
+  `start({auto, gain})` (asks USB permission, resolves `{label}` once
+  streaming), `setGain({auto, gain})`, `stop()`; events `frames` `{lines}`
+  (per USB buffer with frames), `stats` (once a second), `stopped` `{reason}`, `attached`/`detached`. `app/src/rtlsdr-native.ts`
   wraps it; `main.ts` `connectUsb` checks `rtlSdrPresent()` first and
   goes to `connectSdr` (`source` `"sdr"`), the picker lists "RTL-SDR".
+- **SDR gain** (app only; the webapp stays at fixed maximum): `AutoGain.java`
+  is a port of readsb's `gainStatistics()` (noise floor held in a narrow
+  band, down on loud signals, thresholds 34/36/243, steps through the 29
+  tuner gains, start at 30 dB with a quick sweep; no tuner AGC) - on by
+  default. Fed by `ModeSDemod2400`'s `MagnitudeSink` hook, which the TS twin
+  doesn't have. A gain change is only requested from other threads
+  (`RtlSdrDriver.setGain`), the stream thread writes the tuner registers.
+  `SdrHealth.java`: CPU load (demod runs on the USB reader thread, ~110 ms
+  slack) and lost samples (received vs. clock). `app/src/gain-panel.ts`
+  (`GainPanel`): auto checkbox + slider in "Advanced", `localStorage`
+  `adsb.sdrAutoGain` / `adsb.sdrGain` (tenths of dB), noise bar, msg/s
+  before/after the last gain change, 2 min sparkline, warnings.
+  `gain-stats.ts` holds the pure logic (`cd app && bun test`); its warning
+  limits are untuned guesses. The gain table exists twice:
+  `RtlSdrDriver.GAINS_TENTH_DB` and `rtlsdr-native.ts`. Logcat tag `RtlSdr`
+  shows gain, load, loss, noise and slicing attempts once a second.
 - **`android/build.gradle`**: adds the **JitPack** Maven repo
   (`https://jitpack.io`) at the `allprojects` level — required because
   `mik3y/usb-serial-for-android` (the plugin's underlying dependency) is

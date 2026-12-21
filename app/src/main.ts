@@ -6,6 +6,7 @@ import { UsbSerial } from "@leeskies/capacitor-usb-serial";
 import { LineReader } from "../../webapp/src/transport";
 import { requestNativeTransport } from "./transport-native";
 import { RtlSdr, rtlSdrPresent } from "./rtlsdr-native";
+import { GainPanel } from "./gain-panel";
 import { classifyLine, parseLine, parseRawFrame, parseRawSignal } from "../../webapp/src/protocol";
 import type { StatsMessage } from "../../webapp/src/protocol";
 import { AircraftMap } from "../../webapp/src/map";
@@ -85,6 +86,9 @@ try {
   // storage unavailable: default off
 }
 
+// RTL-SDR gain controls, Android only like the SDR link itself.
+let gainPanel: GainPanel | undefined;
+
 if (HAS_USB) {
   const box = advancedSection(map);
   box.innerHTML =
@@ -93,6 +97,7 @@ if (HAS_USB) {
   const input = box.querySelector("input")!;
   input.checked = mqttEnabled;
   input.addEventListener("change", () => void setMqttEnabled(input.checked));
+  gainPanel = new GainPanel(box, (setting) => void RtlSdr.setGain(setting), toast);
 }
 
 async function setMqttEnabled(on: boolean): Promise<void> {
@@ -178,6 +183,7 @@ function setState(state: ConnState): void {
 
 function setSource(next: Source, label = ""): void {
   source = next;
+  gainPanel?.setLink(next === "sdr");
   setState(next === "none" ? "disconnected" : "connected");
   if (next !== "none") {
     connectBtn.title = `${label} - tap to disconnect`;
@@ -290,7 +296,7 @@ async function connectSdr(silent: boolean): Promise<void> {
   const prev = connState;
   setState("connecting");
   try {
-    const { label } = await RtlSdr.start();
+    const { label } = await RtlSdr.start(gainPanel!.setting());
     if (source === "usb") await lineReader.disconnect();
     if (source === "mqtt") mqttFeed.disconnect();
     source = "none";
@@ -312,7 +318,11 @@ async function connectSdr(silent: boolean): Promise<void> {
 if (HAS_USB) {
   void RtlSdr.addListener("frames", ({ lines }) => {
     if (source !== "sdr") return;
+    gainPanel?.onFrames(lines);
     for (const line of lines) handleLine(line);
+  });
+  void RtlSdr.addListener("stats", (stats) => {
+    if (source === "sdr") gainPanel?.onStats(stats);
   });
   void RtlSdr.addListener("stopped", ({ reason }) => {
     if (source !== "sdr") return;

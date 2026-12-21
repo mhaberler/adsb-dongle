@@ -11,6 +11,8 @@ import java.util.List;
  * lineage): preamble correlation over five sub-sample phases, phase-weighted bit slicing. DF17/18 only, CRC
  * check-only; signal level as readsb measures it (SS = 255·√mean power).
  *
+ * App only, not in the TS twin: the MagnitudeSink hook and the slices counter (gain control and diagnostics).
+ *
  * 6 samples per 5 symbols; positions are in units of 1/5 sample, a bit (two symbols) is 12 units.
  */
 public final class ModeSDemod2400 {
@@ -46,7 +48,19 @@ public final class ModeSDemod2400 {
         0x0706c0, 0x038360, 0x01c1b0, 0x00e0d8, 0x00706c, 0x003836, 0x001c1b, 0xfff409,
     };
 
+    /** Sees every new sample's magnitude (0..65535) once, before demodulation. */
+    interface MagnitudeSink {
+        void onMagnitudes(int[] m, int from, int to);
+    }
+
+    private final MagnitudeSink magnitudes;
     private int[] carry = new int[0];
+    /** Slicing attempts so far, i.e. what false preambles cost. */
+    long slices = 0;
+
+    public ModeSDemod2400() { this(null); }
+
+    ModeSDemod2400(MagnitudeSink magnitudes) { this.magnitudes = magnitudes; }
 
     /** Feed offset-binary IQ bytes (I,Q,I,Q…) sampled at 2.4 MHz. */
     public List<String> push(byte[] iq, int len) {
@@ -55,6 +69,7 @@ public final class ModeSDemod2400 {
         System.arraycopy(carry, 0, m, 0, carry.length);
         int base = carry.length;
         for (int i = 0; i < nSamp; i++) m[base + i] = MAG_LUT[(iq[2 * i] & 0xff) * 256 + (iq[2 * i + 1] & 0xff)];
+        if (magnitudes != null) magnitudes.onMagnitudes(m, base, m.length);
 
         List<String> out = new ArrayList<>();
         int[] msg = new int[LONG_BYTES];
@@ -108,7 +123,8 @@ public final class ModeSDemod2400 {
     }
 
     /** Slice 112 bits at preamble pa with phase tryPhase (4..8); true for a CRC-good DF17/18. */
-    private static boolean slice(int[] m, int pa, int tryPhase, int[] msg) {
+    private boolean slice(int[] m, int pa, int tryPhase, int[] msg) {
+        slices++;
         int u0 = (pa + 19) * 5 + tryPhase;
         Arrays.fill(msg, 0);
         for (int bit = 0; bit < LONG_BITS; bit++) {

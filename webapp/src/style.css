@@ -563,3 +563,99 @@ body {
   font: inherit;
   padding: 0 6px;
 }
+
+/* App only: RTL-SDR gain (app/src/gain-panel.ts). */
+/* Leaflet limits the panel's height only when it opens it, not when "Advanced"
+   is expanded afterwards; with the gain controls it outgrows small screens. */
+.leaflet-control-layers-expanded .leaflet-control-layers-list:has(.sdr-gain) {
+  max-height: calc(100vh - 170px);
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.sdr-gain {
+  margin-top: 6px;
+  width: 220px;
+  white-space: normal;
+}
+
+.sdr-gain input[type="range"] {
+  display: block;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+}
+
+.sdr-gain .sdr-rate,
+.sdr-gain .sdr-load {
+  white-space: pre-wrap;
+}
+
+.sdr-gain .sdr-bar {
+  position: relative;
+  display: inline-block;
+  width: 100px;
+  height: 8px;
+  border-radius: 4px;
+  background: #e7e7e7;
+}
+
+.sdr-gain .sdr-bar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.sdr-gain .sdr-bar .ok {
+  background: #0aac23;
+}
+
+.sdr-gain .sdr-bar .mark {
+  top: -3px;
+  bottom: -3px;
+  left: 50%;
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: #222;
+  box-shadow: 0 0 0 1px #fff;
+}
+
+.sdr-gain .sdr-before,
+.sdr-gain .sdr-spark-text {
+  color: #666;
+  font-size: 11px;
+}
+
+.sdr-gain .sdr-spark {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  border-bottom: 1px solid #e7e7e7;
+}
+
+.sdr-gain .sdr-spark polyline {
+  fill: none;
+  stroke: #257de0;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.sdr-gain .sdr-spark line {
+  stroke: #888;
+  stroke-dasharray: 2 2;
+}
+
+.sdr-gain .sdr-spark-text {
+  display: flex;
+  justify-content: space-between;
+}
+
+.sdr-gain .sdr-warning {
+  font-weight: 600;
+  color: #8a5a00;
+}
+
+.sdr-gain .sdr-warning[data-level="cpu"] {
+  color: #c02b2c;
+}
