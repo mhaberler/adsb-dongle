@@ -334,13 +334,21 @@ readsb's: it keeps the receiver's noise floor in a narrow band and backs off
 on strong signals. To set it by hand, switch **RTL-SDR auto gain** off and
 move the slider (remembered); while a stick is running the app shows
 
-- **Noise**: aim for the green zone; reacts within a second or two,
+- **Noise**: a rough guide, aim for the green zone or below; reacts within a
+  second or two,
 - **msg/s and aircraft** over the last 10 s, compared with before the last
-  gain change. Give it 10 s; "no clear difference" means the change is within
+  gain change - this decides. Give it 10 s; "no clear difference" means the change is within
   normal scatter,
 - a **2 minute graph** with a dashed line at each gain change - if the rate
   was already drifting, it's the traffic, not the gain,
 - **CPU and lost samples**, with a warning if the phone can't keep up.
+
+The automatic is not always best: one of our sticks received about 20 % more
+at 43.4 dB than at the maximum the automatic chose. If in doubt, compare.
+
+The app also supports sticks with an **E4000 tuner** (Nooelec NESDR SMArt
+XTR), which the webapp doesn't. 1090 MHz is beyond that chip's official
+range; if yours can't tune there, the app says so.
 
 RSSI values shift with the gain, they are not calibrated. Measurements and
 open questions: [RTLSDR.md](RTLSDR.md).

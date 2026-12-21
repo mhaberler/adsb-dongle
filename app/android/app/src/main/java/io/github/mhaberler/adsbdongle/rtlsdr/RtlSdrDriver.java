@@ -16,7 +16,8 @@ import java.util.concurrent.TimeoutException;
 /**
  * RTL-SDR for an SDR link: RTL2832U + R820T/R820T2, R828D (Blog V4) or R828S (Blog V4L), fixed on 1090 MHz at
  * 2.4 Msps, streaming raw offset-binary IQ. Java twin of webapp/src/rtlsdr.ts — keep both in sync, except for the
- * gain: adjustable here while streaming (setGain), fixed at maximum in the webapp.
+ * gain, adjustable here while streaming (setGain), fixed at maximum in the webapp, and the E4000 tuner (E4000.java),
+ * supported only here.
  *
  * Trimmed port of mayhem-mobile's usb/RtlSdr.kt (GPL-3.0), itself from librtlsdr (librtlsdr.c, tuner_r82xx.c,
  * GPL-2.0-or-later). The details that each cost someone a day: vendor request 0 both ways, block in index,
@@ -44,24 +45,19 @@ public final class RtlSdrDriver {
     static final long ADSB_FREQ_HZ = 1_090_000_000L;
     /** readsb's demod_2400 rate (ModeSDemod2400). */
     static final int SAMPLE_RATE_HZ = 2_400_000;
-    /** The gains gainSteps() can reach, in tenths of a dB (librtlsdr's table). Same list in app/src/rtlsdr-native.ts. */
+    /** R82xx: the gains gainSteps() can reach, in tenths of a dB (librtlsdr's table). Same list in app/src/rtlsdr-native.ts. */
     static final int[] GAINS_TENTH_DB = {
         0, 9, 14, 27, 37, 77, 87, 125, 144, 157, 166, 197, 207, 229, 254, 280, 297, 328, 338, 364, 372, 386, 402, 421,
         434, 439, 445, 480, 496,
     };
 
-    /** Index in GAINS_TENTH_DB of the gain closest to tenthDb. */
-    static int gainIndex(int tenthDb) {
+    /** The gain in a tuner's table closest to tenthDb, moved a number of steps up or down, clamped to the table. */
+    static int gainAfter(int[] gains, int tenthDb, int steps) {
         int best = 0;
-        for (int i = 1; i < GAINS_TENTH_DB.length; i++) {
-            if (Math.abs(GAINS_TENTH_DB[i] - tenthDb) < Math.abs(GAINS_TENTH_DB[best] - tenthDb)) best = i;
+        for (int i = 1; i < gains.length; i++) {
+            if (Math.abs(gains[i] - tenthDb) < Math.abs(gains[best] - tenthDb)) best = i;
         }
-        return best;
-    }
-
-    /** The gain a number of steps up or down from tenthDb, clamped to the table. */
-    static int gainAfter(int tenthDb, int steps) {
-        return GAINS_TENTH_DB[Math.max(0, Math.min(GAINS_TENTH_DB.length - 1, gainIndex(tenthDb) + steps))];
+        return gains[Math.max(0, Math.min(gains.length - 1, best + steps))];
     }
 
     private static final int DEMODB = 0, USBB = 1, SYSB = 2, IICB = 6;
@@ -105,6 +101,8 @@ public final class RtlSdrDriver {
     private String label = "RTL-SDR";
     private int ctlFails = 0;
     private volatile boolean stop = false;
+    private E4000 e4000; // null = R82xx
+    private volatile int[] gains = GAINS_TENTH_DB;
     private volatile int gain = 496;
     private int appliedGain = -1;
 
@@ -118,7 +116,10 @@ public final class RtlSdrDriver {
     public void stop() { stop = true; }
 
     /** Tuner gain in tenths of a dB; from any thread. While streaming, the stream thread applies it. */
-    public void setGain(int tenthDb) { gain = GAINS_TENTH_DB[gainIndex(tenthDb)]; }
+    public void setGain(int tenthDb) { gain = gainAfter(gains, tenthDb, 0); }
+
+    /** The tuner's gain steps in tenths of a dB; known once open() is done. */
+    public int[] gains() { return gains; }
 
     public int gain() { return gain; }
 
@@ -136,7 +137,11 @@ public final class RtlSdrDriver {
         initTuner();
         setSampleRate(SAMPLE_RATE_HZ);
         setI2cRepeater(true);
-        r82xxSetFreq(ADSB_FREQ_HZ);
+        if (e4000 == null) {
+            r82xxSetFreq(ADSB_FREQ_HZ);
+        } else if (!e4000.tune(ADSB_FREQ_HZ, RTL_XTAL)) {
+            throw new IllegalStateException("RTL-SDR: this stick's E4000 tuner does not lock at 1090 MHz");
+        }
         appliedGain = gain;
         applyGain(appliedGain);
         setI2cRepeater(false);
@@ -374,9 +379,10 @@ public final class RtlSdrDriver {
                 break;
             }
         }
+        if (!found && initE4000()) return;
         if (!found) {
             setI2cRepeater(false);
-            throw new IllegalStateException("RTL-SDR: no R820T/R828D tuner answered (E4000/FC0012 sticks are not supported)");
+            throw new IllegalStateException("RTL-SDR: no R820T/R828D/E4000 tuner answered (FC0012/FC0013/FC2580 sticks are not supported)");
         }
         String maker = usbString(device.getManufacturerName()), product = usbString(device.getProductName());
         if (tuner.equals("R820T/R820T2") && maker.equals("RTLSDRBlog") && product.equals("Blog V4L")) {
@@ -394,6 +400,36 @@ public final class RtlSdrDriver {
         sysFreqSel();
         setI2cRepeater(false);
         if (blog) setGpio(5, true); // direct aerial path, not the HF upconverter
+    }
+
+    /** Zero-IF, both ADC inputs; I2C repeater on, as initTuner() leaves it to us. */
+    private boolean initE4000() {
+        E4000 t = new E4000(new E4000.I2c() {
+            @Override
+            public void write(int addr, byte[] data) { out(addr, (IICB << 8) | 0x10, data); }
+
+            @Override
+            public int read(int addr) {
+                tunerAddr = addr;
+                int[] v = i2cReadRaw(1);
+                return v.length > 0 ? v[0] : -1;
+            }
+        });
+        if (!t.present()) return false;
+        e4000 = t;
+        gains = E4000.GAINS_TENTH_DB;
+        gain = gainAfter(gains, gain, 0);
+        tuner = "E4000";
+        label = "RTL-SDR E4000";
+        Log.i(TAG, label + ": tuner E4000");
+        t.init();
+        setI2cRepeater(false);
+        // undo what initTuner() set up for the R82xx's 3.57 MHz IF
+        demodWrite(1, 0xb1, 0x1b, 1);
+        demodWrite(DEMODB, 0x08, 0xcd, 1);
+        setIfFreq(0);
+        demodWrite(1, 0x15, 0x00, 1);
+        return true;
     }
 
     private void pickR828dReference() {
@@ -507,6 +543,7 @@ public final class RtlSdrDriver {
     }
 
     private void applyGain(int tenthDb) {
+        if (e4000 != null) { e4000.setGain(tenthDb); return; }
         int[] g = gainSteps(tenthDb);
         tunerWriteMask(0x05, 0x10, 0x10);
         tunerWriteMask(0x07, 0x00, 0x10);

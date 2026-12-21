@@ -24,7 +24,7 @@ import java.util.Locale;
  * SDR link on Android (ADR 0002): the WebView has no WebUSB and IQ at 2.4 Msps is too much for the bridge, so the
  * RTL-SDR is driven and demodulated here and only Raw frames reach JS.
  *
- * Methods: list() → {devices: [{deviceId, name}]}; start({auto, gain}) → {label} once streaming (asks for USB
+ * Methods: list() → {devices: [{deviceId, name}]}; start({auto, gain}) → {label, gains} once streaming (asks for USB
  * permission if needed); setGain({auto, gain}) at any time; stop(). gain is in tenths of a dB and ignored with auto
  * (AutoGain). Events: "frames" {lines: string[]} per USB buffer with frames, "stats" once a second {gain, load, lost,
  * noise?, loud} (see SdrHealth.Report, AutoGain.Noise), "stopped" {reason} when the stick goes away on its own,
@@ -136,7 +136,7 @@ public class RtlSdrPlugin extends Plugin {
             if (autoRestart) { control.restart(); autoRestart = false; }
             int step = control.step();
             if (autoGain && step != 0) {
-                gain = RtlSdrDriver.gainAfter(drv.gain(), step);
+                gain = RtlSdrDriver.gainAfter(drv.gains(), drv.gain(), step);
                 drv.setGain(gain);
             }
         }
@@ -225,6 +225,9 @@ public class RtlSdrPlugin extends Plugin {
             synchronized (gainLock) { driver = drv; drv.setGain(gain); } // may have changed during open()
             JSObject ok = new JSObject();
             ok.put("label", drv.label());
+            JSArray gains = new JSArray();
+            for (int g : drv.gains()) gains.put(g);
+            ok.put("gains", gains);
             call.resolve(ok);
 
             String reason = drv.stream(new Receiver(drv));

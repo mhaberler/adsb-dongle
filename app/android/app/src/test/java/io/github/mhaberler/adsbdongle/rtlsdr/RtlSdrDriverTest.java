@@ -28,9 +28,9 @@ public class RtlSdrDriverTest {
 
     @Test
     public void gainStepsAreClampedToTheTable() {
-        assertEquals(297, RtlSdrDriver.gainAfter(300, 0));
-        assertEquals(328, RtlSdrDriver.gainAfter(300, 1));
-        assertEquals(496, RtlSdrDriver.gainAfter(480, 8));
-        assertEquals(0, RtlSdrDriver.gainAfter(9, -2));
+        assertEquals(297, RtlSdrDriver.gainAfter(RtlSdrDriver.GAINS_TENTH_DB, 300, 0));
+        assertEquals(328, RtlSdrDriver.gainAfter(RtlSdrDriver.GAINS_TENTH_DB, 300, 1));
+        assertEquals(496, RtlSdrDriver.gainAfter(RtlSdrDriver.GAINS_TENTH_DB, 480, 8));
+        assertEquals(0, RtlSdrDriver.gainAfter(RtlSdrDriver.GAINS_TENTH_DB, 9, -2));
     }
 }

@@ -296,12 +296,13 @@ async function connectSdr(silent: boolean): Promise<void> {
   const prev = connState;
   setState("connecting");
   try {
-    const { label } = await RtlSdr.start(gainPanel!.setting());
+    const { label, gains } = await RtlSdr.start(gainPanel!.setting());
     if (source === "usb") await lineReader.disconnect();
     if (source === "mqtt") mqttFeed.disconnect();
     source = "none";
     resetState();
     manualOff = false;
+    gainPanel?.setGains(gains);
     setSource("sdr", label);
   } catch (err) {
     if (silent) {

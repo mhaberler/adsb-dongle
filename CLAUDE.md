@@ -554,6 +554,10 @@ Always use `bun`/`bunx`, never `npm`/`npx`, for anything in this repo.
   (per USB buffer with frames), `stats` (once a second), `stopped` `{reason}`, `attached`/`detached`. `app/src/rtlsdr-native.ts`
   wraps it; `main.ts` `connectUsb` checks `rtlSdrPresent()` first and
   goes to `connectSdr` (`source` `"sdr"`), the picker lists "RTL-SDR".
+- **E4000 tuner** (app only, `E4000.java`): trimmed port of librtlsdr's
+  `tuner_e4k.c`, zero-IF, for the Nooelec NESDR SMArt XTR. Probed after the
+  R82xx addresses. 1090 MHz is out of its spec, `tune()` checks the PLL lock
+  and `open()` fails with a message if there is none.
 - **SDR gain** (app only; the webapp stays at fixed maximum): `AutoGain.java`
   is a port of readsb's `gainStatistics()` (noise floor held in a narrow
   band, down on loud signals, thresholds 34/36/243, steps through the 29
@@ -566,9 +570,11 @@ Always use `bun`/`bunx`, never `npm`/`npx`, for anything in this repo.
   (`GainPanel`): auto checkbox + slider in "Advanced", `localStorage`
   `adsb.sdrAutoGain` / `adsb.sdrGain` (tenths of dB), noise bar, msg/s
   before/after the last gain change, 2 min sparkline, warnings.
-  `gain-stats.ts` holds the pure logic (`cd app && bun test`); its warning
-  limits are untuned guesses. The gain table exists twice:
-  `RtlSdrDriver.GAINS_TENTH_DB` and `rtlsdr-native.ts`. Logcat tag `RtlSdr`
+  Each tuner has its own gain table: `start()` resolves `{label, gains}` and
+  the slider takes its steps from there. `gain-stats.ts` holds the pure logic (`cd app && bun test`); its warning
+  limits are untuned guesses. The R82xx gain table exists twice:
+  `RtlSdrDriver.GAINS_TENTH_DB` and `rtlsdr-native.ts`. Measurements:
+  `RTLSDR.md`. Logcat tag `RtlSdr`
   shows gain, load, loss, noise and slicing attempts once a second.
 - **`android/build.gradle`**: adds the **JitPack** Maven repo
   (`https://jitpack.io`) at the `allprojects` level — required because

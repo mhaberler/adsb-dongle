@@ -4,7 +4,7 @@
 import { registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 import type { SdrStats } from "./gain-stats";
 
-/** The tuner's gain steps in tenths of a dB. Same list in RtlSdrDriver.java. */
+/** The R820T's gain steps in tenths of a dB, until a stick tells its own. Same list in RtlSdrDriver.java. */
 export const GAINS_TENTH_DB = [
   0, 9, 14, 27, 37, 77, 87, 125, 144, 157, 166, 197, 207, 229, 254, 280, 297, 328, 338, 364, 372, 386, 402, 421, 434,
   439, 445, 480, 496,
@@ -18,7 +18,7 @@ export interface GainSetting {
 
 export interface RtlSdrPlugin {
   list(): Promise<{ devices: { deviceId: number; name: string | null }[] }>;
-  start(setting: GainSetting): Promise<{ label: string }>;
+  start(setting: GainSetting): Promise<{ label: string; gains: number[] }>;
   setGain(setting: GainSetting): Promise<void>;
   stop(): Promise<void>;
   addListener(event: "frames", fn: (ev: { lines: string[] }) => void): Promise<PluginListenerHandle>;
